@@ -26,6 +26,7 @@
 \usepackage{enumitem}
 \setlist{itemsep=2pt, topsep=4pt}
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 
 % ---------- Gambar & diagram ----------
 \usepackage{float}
@@ -33,6 +34,8 @@
 \captionsetup{font=small, labelfont=bf}
 \usepackage{xcolor}
 \usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
 \usetikzlibrary{positioning, arrows.meta, shapes.multipart, shapes.geometric,
                 calc, fit, backgrounds}
 
@@ -56,7 +59,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \lhead{\small Dokumen Teknis PeatGuard}
-\rhead{\small Versi 1.0}
+\rhead{\small Versi 1.1}
 \cfoot{\small \thepage}
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\familydefault}{\rmdefault}
@@ -196,10 +199,10 @@
       at (108,95) {\textls[60]{Sistem Pemantauan}\\\textls[60]{Lahan Gambut}};
     \draw[line width=0.9pt] (108,201) -- (242,201);
     \node[anchor=north west, inner sep=0, font=\fontfamily{qag}\bfseries\fontsize{9}{11}\selectfont]
-      at (108,216) {\textls[180]{Versi 1.0}};
+      at (108,216) {\textls[180]{Versi 1.1}};
     % kanan atas
     \node[anchor=north east, align=right, inner sep=0, font=\fontfamily{qag}\fontsize{12}{14}\selectfont]
-      at (1105,100) {\textls[300]{NOVEMBER}};
+      at (1105,100) {\textls[300]{DESEMBER}};
     \node[anchor=north east, inner sep=0, text=gray!70, font=\fontfamily{qag}\fontsize{26}{30}\selectfont]
       at (1105,128) {\textls[40]{2026}};
     % judul
@@ -227,6 +230,32 @@
 \listoftables
 \newpage
 
+\section*{Riwayat Revisi}
+\addcontentsline{toc}{section}{Riwayat Revisi}
+\begin{table}[H]
+\centering
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{Versi} & \textbf{Tanggal} & \textbf{Perubahan} \\
+\midrule
+1.0 & 23 November 2026 & Dokumen awal: arsitektur, UML, basis data, aturan status, API, temuan. \\
+1.1 & 9 Desember 2026 & Revisi dokumen (tanpa perubahan program) berdasarkan masukan: (1) pengembangan berbasis
+kondisi lapangan (Bagian~\ref{sec:lapangan}); (2) dasar regulasi pemerintah untuk setiap keputusan sistem
+(Bagian~\ref{sec:regulasi}); (3) rancangan integrasi IoT dan pompa untuk pengelolaan air
+(Bagian~\ref{sec:pompa}); (4) pemanfaatan data historis kelembapan tanah dan tinggi muka air (AWLR)
+sebagai dasar analisis dan evaluasi (Bagian~\ref{sec:data}). Ambang batas, temuan, dan penutup ikut diperbarui. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{catatan}[Cara membaca status]
+Dokumen ini membedakan bagian yang \textbf{sudah berjalan} di program dengan bagian
+\textbf{rancangan pengembangan}. Sensor tinggi muka air (AWLR) dan kendali pompa termasuk rancangan
+dan belum ada di program. Fitur AI Agent dan mode publik dijelaskan terpisah di
+\kode{docs/INTEGRASI\_N8N\_AGENT.md}.
+\end{catatan}
+\newpage
+
 % =====================================================================
 \section{Pendahuluan}
 % =====================================================================
@@ -237,6 +266,11 @@ sering kali \textbf{membara di bawah permukaan tanah} tanpa nyala yang terlihat,
 sehingga sulit dideteksi dengan mata maupun citra satelit sampai kondisinya sudah parah.
 Padahal, tanda-tandanya bisa dibaca lebih awal dari \textbf{kondisi tanah}:
 tanah yang makin kering, suhu tanah yang naik, dan keasaman (pH) yang berubah.
+
+Penyebab utama gambut mudah terbakar adalah \textbf{turunnya muka air tanah}. Karena itu regulasi
+pemerintah menetapkan muka air tanah di lahan gambut tidak boleh lebih dari 0,4~m di bawah permukaan
+(PP No.~57 Tahun 2016). Sistem pemantauan yang baik tidak cukup hanya membaca sensor tanah: ia perlu
+memantau muka air, mengikuti regulasi, dan membantu menjaga lahan tetap basah.
 
 \textbf{PeatGuard} dibuat untuk membaca tanda-tanda tersebut secara terus-menerus
 (\textit{real-time}) melalui sensor di lapangan, lalu menampilkannya dalam
@@ -250,12 +284,16 @@ tanah yang makin kering, suhu tanah yang naik, dan keasaman (pH) yang berubah.
         \textit{Aman (normal)}, \textit{Waspada (warning)}, atau \textit{Kritis (critical)}.
   \item Memberikan \textbf{peringatan dini} ketika ada titik yang masuk kondisi berbahaya.
   \item Menyimpan \textbf{riwayat data} untuk analisis tren dan pembuatan laporan.
+  \item \textit{(Pengembangan)} Memantau \textbf{tinggi muka air tanah} dengan AWLR sesuai batas regulasi.
+  \item \textit{(Pengembangan)} Mengendalikan \textbf{pompa air} untuk pembasahan lahan saat muka air turun.
+  \item Menggunakan \textbf{data historis} sebagai dasar menetapkan ambang batas lokal dan mengevaluasi sistem.
 \end{enumerate}
 
 \subsection{Ruang Lingkup Dokumen}
 Dokumen ini menjelaskan cara kerja sistem dari sisi teknis dengan bahasa sederhana,
 meliputi arsitektur, diagram UML, rancangan basis data, aturan penentuan status,
-spesifikasi API, cara menjalankan, serta catatan perbaikan. Dokumen disusun
+spesifikasi API, cara menjalankan, serta catatan perbaikan. Versi 1.1 menambahkan kondisi lapangan,
+dasar regulasi, rancangan integrasi pompa, dan analisis data historis. Dokumen disusun
 berdasarkan kode sumber pada dua repositori:
 
 \begin{table}[H]
@@ -292,6 +330,11 @@ REST & Gaya rancangan API memakai alamat (URL) dan metode HTTP seperti GET dan P
 MVC & \textit{Model--View--Controller}; cara membagi kode menjadi bagian data (\textit{Model}), pintu masuk (\textit{View}), dan logika (\textit{Controller}). \\
 UML & \textit{Unified Modeling Language}; standar gambar/diagram untuk menjelaskan rancangan perangkat lunak. \\
 CME & \textit{Critical Moisture of Extinction}; batas kelembapan di mana bara api gambut tidak bisa lagi menjalar. \\
+TMAT & Tinggi muka air tanah, diukur dalam cm atau m di bawah permukaan gambut. \\
+AWLR & \textit{Automatic Water Level Recorder}; alat yang mencatat tinggi muka air secara otomatis. \\
+Titik penaatan & Titik pemantauan muka air tanah yang ditetapkan untuk menilai kepatuhan terhadap batas 0,4~m. \\
+Pembasahan & Upaya membasahi kembali gambut, misalnya dengan sekat kanal, sumur bor, atau pompa. \\
+Histeresis & Pola kendali dengan batas nyala dan batas mati yang berbeda, agar alat tidak sering hidup-mati. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -341,6 +384,181 @@ Saat ini sistem dikonfigurasi untuk tiga titik pantau (\textit{node}):
 
 Koordinat di atas adalah nilai awal; jika sensor mengirim \kode{latitude} dan
 \kode{longitude}, posisi di peta akan diperbarui otomatis.
+
+% =====================================================================
+\section{Kondisi Lapangan dan Kebutuhan Pengguna}
+\label{sec:lapangan}
+% =====================================================================
+
+\begin{catatan}[Prinsip revisi]
+Sistem dikembangkan \textbf{dari kondisi nyata di lokasi}, bukan hanya dari teori. Angka ambang
+batas di literatur (Bagian~\ref{sec:ambang}) dipakai sebagai \textbf{titik awal}, lalu disesuaikan
+dengan hasil survei, kalibrasi sensor, dan data historis di masing-masing titik pantau.
+\end{catatan}
+
+\subsection{Kondisi Titik Pantau Saat Ini}
+Tiga titik pantau saat ini (Parongpong, Baleendah, Rancaupas) berada di wilayah Bandung dan
+berfungsi sebagai \textbf{lokasi uji purwarupa}. Jenis tanah, ketebalan gambut, dan kondisi
+hidrologinya \textbf{belum disurvei}, sehingga belum dapat dipastikan apakah lokasi tersebut
+merupakan lahan gambut. Data historis yang terekam (Bagian~\ref{sec:data}) memperlihatkan
+beberapa temuan lapangan yang perlu ditindaklanjuti:
+
+\begin{table}[H]
+\centering
+\caption{Temuan lapangan dari data sensor (23 November 2026)}
+\label{tab:temuan-lapangan}
+\begin{tabularx}{\linewidth}{@{}P{5.2cm}L@{}}
+\toprule
+\textbf{Temuan} & \textbf{Kemungkinan penyebab dan tindak lanjut} \\
+\midrule
+Suhu tanah Rancaupas 42,6--45,8\textdegree C pada pukul 14.30--20.12 WIB &
+Tidak wajar untuk tanah pada kedalaman sensor, terlebih di dataran tinggi yang sejuk dan pada malam
+hari. Kemungkinan sensor tidak tertanam, terpapar matahari, atau terpengaruh panas wadah elektronik.
+Perlu pengecekan pemasangan dan kalibrasi. \\
+Kelembapan Rancaupas 12--13\,\% dan Baleendah sekitar 28\,\% &
+Sangat rendah untuk gambut. Dapat berarti tanah bukan gambut, tanah memang kering, atau
+\textit{probe} tidak menempel rapat pada tanah. Perlu verifikasi dengan pengukuran gravimetrik
+(sampel tanah ditimbang basah dan kering). \\
+Kelembapan Parongpong sangat stabil (64,7--65,5\,\%) &
+Wajar untuk tanah lembap, tetapi perlu dipastikan sensor tidak macet pada satu nilai. \\
+Koordinat PG-002 dan PG-003 tercatat dengan dua nilai berbeda &
+Posisi alat perlu dicatat tetap (titik survei GPS), bukan dari nilai yang berubah-ubah. \\
+Satu ID titik memiliki tiga nama berbeda di basis data &
+Nama dan lokasi titik perlu dibakukan dari hasil survei. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Data Lapangan yang Perlu Dikumpulkan}
+Sebelum sistem dipasang di lahan gambut sesungguhnya, data berikut dikumpulkan melalui survei.
+Setiap butir menentukan keputusan desain tertentu.
+
+\begin{table}[H]
+\centering
+\caption{Daftar survei lapangan dan kegunaannya}
+\label{tab:survei}
+\begin{tabularx}{\linewidth}{@{}P{4.2cm}L@{}}
+\toprule
+\textbf{Data lapangan} & \textbf{Dipakai untuk} \\
+\midrule
+Jenis tanah dan ketebalan gambut & Memastikan lokasi adalah gambut dan memilih ambang batas yang sesuai. \\
+Status Kesatuan Hidrologis Gambut (KHG) dan fungsi lahan (lindung/budidaya) & Menentukan aturan yang berlaku (Bagian~\ref{sec:regulasi}). \\
+Letak titik penaatan dan pipa pantau muka air & Menempatkan sensor tinggi muka air (AWLR) sesuai tata cara pengukuran. \\
+Jaringan kanal, sekat kanal, sumur bor, embung & Menentukan sumber air dan lokasi pompa pembasahan. \\
+Kedalaman muka air tanah musim hujan dan kemarau & Menetapkan nilai awal ambang pompa nyala/mati. \\
+Ketersediaan listrik dan sinyal & Memilih panel surya, kapasitas baterai, serta jaringan GSM atau LoRa. \\
+Akses lokasi dan keamanan alat & Menentukan jadwal perawatan dan perlindungan alat. \\
+Pengguna dan alur pelaporan setempat & Menentukan siapa menerima peringatan dan siapa boleh mengoperasikan pompa. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Kebutuhan Pengguna}
+\begin{table}[H]
+\centering
+\caption{Kebutuhan pengguna di lapangan}
+\label{tab:kebutuhan}
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}LL@{}}
+\toprule
+\textbf{Pengguna} & \textbf{Kebutuhan} & \textbf{Fitur yang menjawab} \\
+\midrule
+Masyarakat umum & Tahu kondisi lahan dan cara melapor bila melihat asap & Dashboard publik, kontak darurat 112/BPBD \\
+Masyarakat Peduli Api (MPA) & Tahu titik mana yang perlu dibasahi atau dipatroli & Peringatan per titik, peta, saran tindakan \\
+Operator lahan / petugas pompa & Menjalankan pompa saat muka air turun, dengan aman & Kendali pompa mode otomatis/manual (rencana, Bagian~\ref{sec:pompa}) \\
+Manggala Agni / BPBD & Data ringkas untuk keputusan dan laporan & Laporan CSV, riwayat, rekap kepatuhan muka air \\
+Pengelola sistem & Memastikan data lengkap dan sensor sehat & Evaluasi kelengkapan dan keandalan data (Bagian~\ref{sec:data}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Penyesuaian Sistem Berdasarkan Kondisi Lapangan}
+\begin{table}[H]
+\centering
+\caption{Dari kondisi lapangan ke keputusan desain}
+\label{tab:penyesuaian}
+\begin{tabularx}{\linewidth}{@{}LL@{}}
+\toprule
+\textbf{Kondisi lapangan} & \textbf{Keputusan desain} \\
+\midrule
+Karakter tanah berbeda di tiap lokasi & Kalibrasi sensor kelembapan per titik (gravimetrik); ambang kelembapan per titik disimpan sebagai pengaturan, bukan satu angka untuk semua. \\
+Sinyal internet tidak stabil & Data disimpan sementara di alat (\textit{buffer}) dan dikirim ulang saat sinyal kembali; logika pengaman pompa berjalan di alat, tidak bergantung pada internet. \\
+Tidak ada listrik PLN & Panel surya dan baterai; interval kirim data disesuaikan (mis. 10 menit) agar hemat daya. \\
+Muka air dipengaruhi kanal dan hujan & Sensor tinggi muka air (AWLR) di titik penaatan menjadi parameter utama, didukung data curah hujan bila tersedia. \\
+Alat rawan rusak atau terpapar cuaca & Pemeriksaan rentang nilai yang wajar (mis. suhu tanah) untuk mendeteksi sensor bermasalah. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Dasar Regulasi}
+\label{sec:regulasi}
+% =====================================================================
+
+Setiap keputusan dan justifikasi sistem mengacu pada regulasi pemerintah yang relevan.
+Tabel~\ref{tab:regulasi} merangkum regulasi yang dipakai, dan Tabel~\ref{tab:pemetaan-regulasi}
+memetakan keputusan sistem ke dasar regulasinya.
+
+\begin{table}[H]
+\centering
+\caption{Regulasi yang menjadi acuan}
+\label{tab:regulasi}
+\begin{tabularx}{\linewidth}{@{}P{4.6cm}L@{}}
+\toprule
+\textbf{Regulasi} & \textbf{Isi yang relevan bagi sistem} \\
+\midrule
+PP No.~71 Tahun 2014 jo. PP No.~57 Tahun 2016 tentang Perlindungan dan Pengelolaan Ekosistem Gambut &
+Ekosistem gambut fungsi budidaya dinyatakan rusak antara lain bila \textbf{muka air tanah lebih dari 0,4~m
+di bawah permukaan gambut pada titik penaatan} (Pasal~23 ayat~(3)). \\
+Permen LHK P.15/\allowbreak MENLHK/\allowbreak SETJEN/\allowbreak KUM.1/\allowbreak 2/2017 &
+Tata cara pengukuran muka air tanah di titik penaatan: dapat manual atau otomatis; mencatat lokasi,
+tinggi muka air, curah hujan, dan waktu pengukuran. \\
+Permen LHK P.16/\allowbreak MENLHK/\allowbreak SETJEN/\allowbreak KUM.1/\allowbreak 2/2017 &
+Pedoman teknis pemulihan fungsi ekosistem gambut, termasuk \textbf{restorasi hidrologis} (pembasahan kembali). \\
+Peraturan Dirjen PPKL No.~P.3/2018 &
+Pedoman pembangunan infrastruktur pembasahan: sekat kanal, penimbunan kanal, penampungan air,
+dan \textbf{pemompaan air}. \\
+Permen LHK P.32/\allowbreak MENLHK/\allowbreak SETJEN/\allowbreak KUM.1/\allowbreak 3/2016 &
+Pengendalian kebakaran hutan dan lahan: pencegahan, pemadaman, penanganan pasca-kebakaran. \\
+Permen LHK P.9/\allowbreak MENLHK/\allowbreak SETJEN/\allowbreak KUM.1/\allowbreak 3/2018 &
+Kriteria status kesiagaan dan darurat karhutla; status resmi \textbf{ditetapkan kepala daerah}. \\
+Instruksi Presiden No.~3 Tahun 2020 &
+Pembagian tugas lintas instansi dalam penanggulangan karhutla. \\
+Peraturan Presiden No.~120 Tahun 2020 &
+Pembentukan Badan Restorasi Gambut dan Mangrove (BRGM). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Sebagai acuan praktik, BRGM mengoperasikan \textbf{SIPALAGA} (Sistem Pemantauan Air Lahan Gambut)
+yang menampilkan tinggi muka air, kelembapan tanah, dan curah hujan dari alat otomatis. Alatnya
+merekam data setiap 10 menit dan mengirimkannya ke server setiap jam. Menurut pemberitaan, status
+\textit{bahaya} diberikan bila muka air lebih dalam dari 40~cm di bawah permukaan gambut; rincian
+kategori statusnya perlu dicek pada dokumentasi resmi BRGM. PeatGuard \textbf{direncanakan} memakai
+interval rekam dan batas yang sama agar datanya dapat dibandingkan dengan SIPALAGA.
+
+\begin{table}[H]
+\centering
+\caption{Pemetaan keputusan sistem ke dasar regulasi}
+\label{tab:pemetaan-regulasi}
+\begin{tabularx}{\linewidth}{@{}LLp{2.1cm}@{}}
+\toprule
+\textbf{Keputusan sistem} & \textbf{Dasar} & \textbf{Status} \\
+\midrule
+Batas muka air tanah 0,4~m sebagai parameter utama kepatuhan & PP 57/2016 Pasal~23 ayat~(3) & Rencana \\
+Sensor muka air dipasang di titik penaatan, mencatat waktu dan curah hujan & Permen LHK P.15/2017 & Rencana \\
+Pompa untuk pembasahan lahan & Permen LHK P.16/2017; Perdirjen PPKL P.3/2018 & Rencana \\
+Saran tindakan bertahap: pencegahan, kesiapsiagaan, pemadaman awal & Permen LHK P.32/2016 & Berjalan \\
+Sistem tidak menetapkan status siaga/darurat resmi & Permen LHK P.9/2018 & Berjalan \\
+Peringatan diarahkan ke BPBD, Manggala Agni, dan MPA & Permen LHK P.32/2016; Inpres 3/2020 & Berjalan \\
+Interval rekam 10 menit dan batas bahaya 40~cm & Praktik SIPALAGA (BRGM) & Rencana \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{catatan}[Catatan]
+Rumusan pasal di atas diringkas dari salinan regulasi yang tersedia publik. Sebelum dipakai
+untuk keputusan resmi, cocokkan dengan salinan resmi di JDIH atau peraturan.go.id.
+\end{catatan}
 
 % =====================================================================
 \section{Arsitektur Sistem}
@@ -975,7 +1193,8 @@ is\_read    & BOOLEAN      & Sudah dibaca atau belum, bawaan \kode{false}. \\
 \end{table}
 
 \subsection{Keamanan Tingkat Baris (RLS) dan Realtime}
-Ketiga tabel mengaktifkan \textit{Row Level Security} (RLS). Kebijakan yang dipasang saat ini:
+Ketiga tabel mengaktifkan \textit{Row Level Security} (RLS). Karena \textit{dashboard} bersifat publik
+(tanpa login), hak tulis publik sudah dipersempit. Kebijakan yang berlaku saat ini:
 
 \begin{table}[H]
 \centering
@@ -985,23 +1204,28 @@ Ketiga tabel mengaktifkan \textit{Row Level Security} (RLS). Kebijakan yang dipa
 \toprule
 \textbf{Tabel} & \textbf{Baca} & \textbf{Tambah} & \textbf{Ubah} & \textbf{Hapus} \\
 \midrule
-sensors        & publik & publik & publik & publik \\
+sensors        & publik & --     & publik & --     \\
 sensor\_logs   & publik & publik & --     & --     \\
-notifications  & publik & publik & publik & --     \\
+notifications  & publik & publik & --     & --     \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 Ketiga tabel juga didaftarkan ke publikasi \kode{supabase\_realtime}, sehingga setiap
-perubahan data dapat langsung ``didengar'' oleh \textit{dashboard}.
+perubahan data dapat langsung ``didengar'' oleh \textit{dashboard}. Status ``sudah dibaca'' notifikasi
+disimpan di \textit{browser} masing-masing pengunjung, bukan di basis data. Pengaturan AI Agent hanya dapat
+diubah melalui fungsi basis data yang memeriksa PIN operator.
 
 % =====================================================================
 \section{Aturan Penentuan Status Risiko}
+\label{sec:ambang}
 % =====================================================================
 
 Inti ``kecerdasan'' PeatGuard adalah aturan sederhana berbasis rujukan ilmiah
-(Huang \& Rein 2015; Usup dkk. 2004; Saharjo \& Nurhayati 2006; PP No.~57 Tahun 2016).
-Aturan yang sama dipakai di \textit{bridge worker} dan di \textit{dashboard}.
+(Huang \& Rein 2015; Usup dkk. 2004; Saharjo \& Nurhayati 2006) dan regulasi
+(PP No.~57 Tahun 2016). Aturan yang sama dipakai di \textit{bridge worker} dan di \textit{dashboard}.
+Ambang kelembapan, suhu, dan pH adalah \textbf{nilai awal dari literatur}; nilai akhirnya ditetapkan
+per lokasi setelah kalibrasi lapangan (Bagian~\ref{sec:lapangan} dan \ref{sec:data}).
 
 \subsection{Tabel Ambang Batas}
 \begin{table}[H]
@@ -1015,6 +1239,8 @@ Aturan yang sama dipakai di \textit{bridge worker} dan di \textit{dashboard}.
 Kelembapan tanah (\%) & $\geq 60$ & $40$ -- $59{,}9$ & $< 40$ \\
 Suhu tanah (\textdegree C) & $< 32$ & $32$ -- $34{,}9$ & $\geq 35$ \\
 pH tanah & $3{,}2$ -- $5{,}5$ & $< 3{,}2$ atau $> 5{,}5$ & (tidak dipakai untuk status kritis) \\
+\midrule
+\textit{(Rencana)} TMAT (cm di bawah permukaan) & $\leq 20$ & $21$ -- $40$ & $> 40$ (melewati batas PP 57/2016) \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1022,7 +1248,12 @@ pH tanah & $3{,}2$ -- $5{,}5$ & $< 3{,}2$ atau $> 5{,}5$ & (tidak dipakai untuk 
 \textbf{Mengapa angka-angka ini?}
 \begin{itemize}
   \item \textbf{Kelembapan $<$ 40\%}: gambut sangat kering, bara api mudah menyala dan menjalar
-        (batas \textit{Critical Moisture of Extinction}).
+        (batas \textit{Critical Moisture of Extinction}). Di literatur, CME dinyatakan sebagai kadar air
+        berbasis berat kering, sedangkan sensor mengukur kadar air volumetrik. Angka 40\,\% karenanya
+        adalah \textbf{ambang praktis} yang perlu dikalibrasi per lokasi.
+  \item \textit{(Rencana)} \textbf{TMAT $>$ 40~cm}: melampaui kriteria baku kerusakan gambut fungsi
+        budidaya (PP 57/2016 Pasal~23 ayat~(3)). Setelah AWLR terpasang, TMAT menjadi \textbf{parameter utama},
+        sedangkan kelembapan tanah menjadi peringatan pendukung.
   \item \textbf{Suhu $\geq$ 35\textdegree C} di kedalaman sensor: tanda kuat adanya bara panas di bawah permukaan.
   \item \textbf{pH $<$ 3,2}: tanah terlalu kering sehingga mineral pirit teroksidasi.
         \textbf{pH $>$ 5,5}: kemungkinan ada abu sisa pembakaran.
@@ -1083,6 +1314,320 @@ function evaluateStatus(m, t, p) {
   return "normal";
 }
 \end{lstlisting}
+
+% =====================================================================
+\section{Integrasi IoT dan Pompa (Rancangan Pengembangan)}
+\label{sec:pompa}
+% =====================================================================
+
+\begin{catatan}[Status]
+Bagian ini adalah \textbf{rancangan pengembangan}. Program PeatGuard saat ini baru memantau sensor
+tanah; sensor tinggi muka air (AWLR) dan kendali pompa \textbf{belum diimplementasikan}. Rancangan
+disusun agar dapat dibangun di atas arsitektur yang sudah berjalan (MQTT, \textit{bridge}, Supabase,
+\textit{dashboard}).
+\end{catatan}
+
+\subsection{Mengapa Pompa?}
+Pencegahan kebakaran gambut paling efektif dilakukan dengan \textbf{menjaga gambut tetap basah}.
+Regulasi menetapkan muka air tanah tidak boleh lebih dari 0,4~m di bawah permukaan gambut
+(PP 57/2016), dan pedoman pembasahan menyebut pemompaan air sebagai salah satu infrastruktur
+pembasahan (Perdirjen PPKL P.3/2018). Dengan pompa, sistem tidak hanya \textit{memberi tahu}
+bahwa lahan mengering, tetapi juga \textit{membantu menaikkan kembali} muka air.
+
+\subsection{Arsitektur Setelah Pengembangan}
+Gambar~\ref{fig:arsitektur-pompa} menunjukkan komponen yang sudah berjalan (garis tegas) dan
+komponen rencana (garis putus-putus).
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \tikzset{plan/.style={umlbox, dashed}}
+  \node[umlbox, text width=3.3cm] (soil) at (0,0) {\textbf{Sensor Tanah}\\\scriptsize kelembapan, pH, suhu};
+  \node[plan, text width=3.3cm] (awlr) at (0,-1.9) {\textbf{AWLR}\\\scriptsize tinggi muka air tanah\\\scriptsize di titik penaatan};
+  \node[plan, text width=3.3cm] (ctrl) at (0,-4.1) {\textbf{Pengendali Pompa}\\\scriptsize mikrokontroler + relai\\\scriptsize logika pengaman lokal};
+  \node[plan, text width=3.3cm] (pump) at (0,-6.2) {\textbf{Pompa Air}\\\scriptsize dari kanal/sumur bor\\\scriptsize ke lahan};
+  \node[umlbox, text width=3.0cm] (broker) at (5.0,-1.9) {\textbf{Broker MQTT}};
+  \node[umlbox, text width=3.0cm] (bridge) at (9.6,-1.9) {\textbf{Bridge Worker}\\\scriptsize simpan data,\\\scriptsize catat kejadian};
+  \node[umlbox, text width=3.0cm] (db) at (9.6,-4.3) {\textbf{Supabase}\\\scriptsize data sensor, muka air,\\\scriptsize kejadian pompa};
+  \node[umlbox, text width=3.0cm] (dash) at (5.0,-4.3) {\textbf{Dashboard}\\\scriptsize status pompa;\\\scriptsize kendali operator (PIN)};
+  \node[umlbox, text width=3.0cm] (ai) at (5.0,-6.4) {\textbf{AI Agent (n8n)}\\\scriptsize analisis \& saran,\\\scriptsize tanpa kendali pompa};
+
+  \draw[flow] (soil.east) -- node[lbl, pos=0.5]{data} (broker.north west);
+  \draw[flow, dashed] (awlr) -- node[lbl]{muka air} (broker);
+  \draw[flow, dashed] (awlr) -- node[lbl, left=2pt, fill=none]{baca lokal} (ctrl);
+  \draw[flow, dashed] (ctrl) -- node[lbl, left=2pt, fill=none]{nyala/mati} (pump);
+  \draw[flow, dashed, <->] (ctrl.east) -- node[lbl]{status \&\\perintah} (broker.south west);
+  \draw[flow] (broker) -- (bridge);
+  \draw[flow] (bridge) -- (db);
+  \draw[flow] (db) -- node[lbl]{realtime} (dash);
+  \draw[flow] (db.south) |- node[lbl, pos=0.75]{baca} (ai.east);
+  \draw[flow, dashed] (dash.north) -- node[lbl, right=2pt, fill=none]{perintah manual} (broker.south);
+\end{tikzpicture}
+\caption{Rancangan arsitektur dengan sensor muka air (AWLR) dan pompa}
+\label{fig:arsitektur-pompa}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Komponen tambahan (rencana)}
+\label{tab:komponen-pompa}
+\begin{tabularx}{\linewidth}{@{}P{3.6cm}L@{}}
+\toprule
+\textbf{Komponen} & \textbf{Fungsi} \\
+\midrule
+AWLR (\textit{Automatic Water Level Recorder}) & Mengukur tinggi muka air tanah (TMAT) di pipa pantau pada titik penaatan, misalnya dengan sensor ultrasonik atau sensor tekanan. \\
+Sensor level sumber air & Memastikan kanal, sumur bor, atau embung masih berisi air agar pompa tidak berjalan kering. \\
+Pengendali pompa & Mikrokontroler dan relai/kontaktor di panel pompa. Menjalankan logika pengaman secara lokal, sehingga tetap aman saat internet terputus. \\
+Sensor arus pompa & Mendeteksi pompa macet atau tidak memompa (arus tidak wajar). \\
+Panel surya dan baterai & Sumber daya di lokasi tanpa listrik PLN. \\
+Penakar hujan (opsional) & Data curah hujan sesuai Permen LHK P.15/2017 dan untuk menunda pompa saat hujan. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Topik MQTT Tambahan}
+\begin{table}[H]
+\centering
+\caption{Rencana topik MQTT untuk muka air dan pompa}
+\label{tab:topik-pompa}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Topik} & \textbf{Isi} \\
+\midrule
+\kode{sensor/water/level1} & Tinggi muka air tanah titik 1, dalam cm di bawah permukaan gambut. \\
+\kode{sensor/water/source1} & Level sumber air pompa titik 1. \\
+\kode{actuator/pump1/state} & Status pompa: mode (\kode{auto}/\kode{manual}/\kode{lock}), keadaan (\kode{on}/\kode{off}/\kode{fault}), lama nyala, arus. \\
+\kode{actuator/pump1/cmd} & Perintah dari operator: ganti mode, nyalakan, matikan. Hanya diterima dari akun MQTT khusus server. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Logika Kendali Pompa}
+Pompa memakai pola \textbf{histeresis}: menyala sebelum batas regulasi terlampaui dan mati setelah
+lahan cukup basah, agar pompa tidak sering hidup-mati. Nilai di bawah adalah \textbf{nilai awal
+rancangan} dan ditetapkan ulang dari survei serta data historis tiap lokasi.
+
+\begin{table}[H]
+\centering
+\caption{Aturan mode otomatis (nilai awal)}
+\label{tab:aturan-pompa}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Kejadian} & \textbf{Syarat} \\
+\midrule
+Pompa \textbf{menyala} & TMAT $\geq$ 35~cm di bawah permukaan (5~cm sebelum batas 40~cm) \textbf{dan} sumber air cukup \textbf{dan} tidak sedang hujan lebat \textbf{dan} masa istirahat pompa sudah lewat. \\
+Pompa \textbf{mati} & TMAT $\leq$ 20~cm (lahan kembali basah) \textbf{atau} sumber air rendah \textbf{atau} lama nyala melewati batas (mis. 120 menit). \\
+Pompa \textbf{gangguan} & Arus tidak wajar atau TMAT tidak membaik setelah waktu tertentu; pompa dimatikan dan operator diberi notifikasi. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[startnode] (st) at (-6.9,0) {};
+  \node[state] (off) at (-4.3,0) {\textbf{Mati}};
+  \node[state] (on) at (4.3,0) {\textbf{Menyala}};
+  \node[state] (fault) at (4.3,-4.0) {\textbf{Gangguan}};
+  \node[state] (man) at (-4.3,-4.0) {\textbf{Manual}\\\scriptsize dikendalikan operator};
+
+  \draw[flow] (st) -- (off);
+  \draw[flow] ([yshift=4pt]off.east) -- node[lbl, above=3pt, fill=none, align=center]{TMAT $\geq$ 35 cm\\dan sumber air cukup} ([yshift=4pt]on.west);
+  \draw[flow] ([yshift=-4pt]on.west) -- node[lbl, below=3pt, fill=none, align=center]{TMAT $\leq$ 20 cm, sumber air rendah,\\atau batas waktu nyala} ([yshift=-4pt]off.east);
+  \draw[flow] (on) -- node[lbl, right=3pt, fill=none]{arus tidak wajar} (fault);
+  \draw[flow] (fault) -- node[lbl, below=2pt, fill=none]{reset oleh operator} (man);
+  \draw[flow] ([xshift=-6pt]off.south) -- node[lbl, left=3pt, fill=none]{operator pilih\\mode manual} ([xshift=-6pt]man.north);
+  \draw[flow] ([xshift=6pt]man.north) -- node[lbl, right=3pt, fill=none]{kembali ke\\mode otomatis} ([xshift=6pt]off.south);
+\end{tikzpicture}
+\caption{State diagram pompa}
+\label{fig:state-pompa}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \foreach \x/\n/\t in {0/A/AWLR, 3.1/C/Pengendali\\Pompa, 6.2/B/Broker\\MQTT, 9.3/W/Bridge, 12.4/D/Supabase \&\\Dashboard}{
+    \node[lifehead] (\n) at (\x,0) {\t};
+    \draw[dashed, draw=umldraw!70] (\n.south) -- (\x,-8.2);
+  }
+  \fill[umlfill, draw=umldraw] (3.0,-1.3) rectangle (3.2,-3.6);
+  \draw[msg] (0,-1.0) -- node[msglbl]{1: TMAT = 37 cm} (3.0,-1.0);
+  \draw[msg] (3.2,-1.6) -- ++(0.6,0) -- ++(0,-0.4) -- ++(-0.6,0);
+  \node[font=\scriptsize, anchor=west, align=left, fill=white, inner sep=1pt] at (3.9,-1.8) {2: cek aturan\\(TMAT $\geq$ 35 cm,\\sumber air cukup)};
+  \draw[msg] (3.2,-2.7) -- ++(0.6,0) -- ++(0,-0.4) -- ++(-0.6,0);
+  \node[font=\scriptsize, anchor=west] at (3.9,-2.9) {3: nyalakan pompa};
+  \draw[msg] (3.2,-3.9) -- node[msglbl, fill=white, inner sep=1pt]{4: status \kode{on}} (6.2,-3.9);
+  \draw[msg] (0,-4.6) -- node[msglbl, pos=0.75]{5: publish \kode{water/level1}} (6.2,-4.6);
+  \draw[msg] (6.2,-5.3) -- node[msglbl]{6: teruskan} (9.3,-5.3);
+  \draw[msg] (9.3,-6.0) -- node[msglbl]{7: simpan muka air \& kejadian pompa} (12.4,-6.0);
+  \draw[ret] (12.4,-6.8) -- ++(0.6,0) -- ++(0,-0.4) -- ++(-0.6,0);
+  \node[font=\scriptsize, anchor=east, align=right] at (12.3,-7.0) {8: tampilkan ``Pompa 1 menyala''};
+\end{tikzpicture}
+\caption{Sequence diagram pompa menyala otomatis}
+\label{fig:seq-pompa}
+\end{figure}
+
+\subsection{Prinsip Keamanan Kendali Pompa}
+\begin{itemize}
+  \item \textbf{Keputusan pengaman di alat.} Batas lama nyala, cek sumber air, dan deteksi gangguan
+        berjalan di pengendali lokal, sehingga pompa tetap aman walaupun internet atau server terputus.
+  \item \textbf{Perintah manual hanya oleh operator.} Dashboard bersifat publik; perintah ke pompa
+        hanya bisa dikirim dalam mode operator (PIN) dan melalui akun MQTT khusus server.
+  \item \textbf{AI Agent tidak mengendalikan pompa.} AI hanya menganalisis dan memberi saran;
+        keputusan tindakan di lapangan tetap pada manusia.
+  \item \textbf{Setiap kejadian tercatat.} Nyala, mati, gangguan, dan pergantian mode disimpan
+        beserta alasan dan pelakunya (otomatis/operator), untuk evaluasi dan audit.
+\end{itemize}
+
+\subsection{Rancangan Tabel Tambahan}
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+  \node[erd=4.3cm, anchor=north, font=\scriptsize] (w) at (0,0)
+    {\textbf{water\_level\_logs}
+     \nodepart{second}
+     \textbf{PK} id : BIGINT\\
+     created\_at : TIMESTAMPTZ\\
+     \textbf{FK} sensor\_id : TEXT\\
+     tmat\_cm : DOUBLE\\
+     source\_level\_cm : DOUBLE\\
+     rain\_mm : DOUBLE};
+  \node[erd=4.3cm, anchor=north, font=\scriptsize] (p) at (5.3,0)
+    {\textbf{pumps}
+     \nodepart{second}
+     \textbf{PK} id : TEXT\\
+     \textbf{FK} sensor\_id : TEXT\\
+     mode : TEXT\\
+     state : TEXT\\
+     on\_threshold\_cm : DOUBLE\\
+     off\_threshold\_cm : DOUBLE\\
+     max\_runtime\_min : INT\\
+     updated\_at : TIMESTAMPTZ};
+  \node[erd=4.3cm, anchor=north, font=\scriptsize] (e) at (10.9,0)
+    {\textbf{pump\_events}
+     \nodepart{second}
+     \textbf{PK} id : BIGINT\\
+     created\_at : TIMESTAMPTZ\\
+     \textbf{FK} pump\_id : TEXT\\
+     event : TEXT\\
+     reason : TEXT\\
+     actor : TEXT\\
+     tmat\_cm : DOUBLE};
+  \draw[assoc] (p.east |- 0,-1.4) -- node[lbl, pos=0.15, above]{1} node[lbl, pos=0.85, above]{N} (e.west |- 0,-1.4);
+\end{tikzpicture}
+\caption{Rancangan tabel muka air dan pompa (terhubung ke tabel \kode{sensors})}
+\label{fig:erd-pompa}
+\end{figure}
+
+% =====================================================================
+\section{Pemanfaatan Data Sensor Historis}
+\label{sec:data}
+% =====================================================================
+
+Data historis menjadi dasar analisis dan evaluasi sistem: untuk mengecek kualitas sensor,
+menetapkan ambang batas lokal, dan menilai apakah tindakan (misalnya pompa) berhasil.
+
+\subsection{Data yang Tersedia}
+Data kelembapan tanah diambil dari tabel \kode{sensor\_logs} (ekspor CSV):
+
+\begin{itemize}
+  \item Periode: 23 November 2026, pukul 14.31--20.12 WIB (\textbf{sekitar 5,7 jam}).
+  \item Jumlah baris: 77.236. Sebanyak \textbf{90,9\,\%} di antaranya merupakan bacaan yang identik
+        (tercatat berulang), sehingga data dirata-rata per menit menjadi 1.026 baris (342 menit per titik).
+  \item Data tinggi muka air (AWLR) \textbf{belum tersedia}, karena sensornya belum dipasang.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Ringkasan data historis per titik (rata-rata per menit)}
+\label{tab:statistik}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \textbf{Parongpong} & \textbf{Baleendah} & \textbf{Rancaupas} \\
+\midrule
+Kelembapan min--maks (\%) & 64,7 -- 65,5 & 27,7 -- 29,3 & 12,0 -- 20,8 \\
+Kelembapan rata-rata (\%) & 65,1 & 28,3 & 12,9 \\
+Suhu tanah min--maks (\textdegree C) & 26,1 -- 27,0 & 34,0 -- 34,9 & 42,6 -- 45,8 \\
+pH min--maks & 4,89 -- 5,39 & 3,89 -- 4,11 & 3,17 -- 3,63 \\
+Waktu kelembapan $<$ 40\,\% & 0\,\% & 100\,\% & 100\,\% \\
+Waktu berstatus Kritis & 0\,\% & 100\,\% & 100\,\% \\
+Perubahan terbesar per menit (\%) & 0,7 & 1,3 & 8,1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\linewidth, height=6.2cm,
+  xlabel={Jam sejak 14.30 WIB (23 Nov 2026)}, ylabel={Kelembapan tanah (\%)},
+  xmin=0, xmax=5.6, ymin=0, ymax=80,
+  xtick={0,1,2,3,4,5}, ytick={0,20,40,60,80},
+  legend style={font=\scriptsize, at={(0.98,0.625)}, anchor=east, draw=black, fill=white},
+  tick label style={font=\scriptsize}, label style={font=\small},
+  axis line style={black}, every axis plot/.append style={black, thick},
+]
+\addplot[solid, mark=*, mark size=1.2pt] coordinates {(0.00,65.1) (0.25,65.0) (0.50,65.1) (0.75,65.1) (1.00,65.2) (1.25,65.2) (1.50,65.1) (1.75,65.1) (2.00,65.1) (2.25,65.1) (2.50,65.1) (2.75,65.1) (3.00,65.1) (3.25,65.1) (3.50,65.1) (3.75,65.2) (4.00,65.2) (4.25,65.1) (4.50,65.1) (4.75,65.1) (5.00,65.2) (5.25,65.1) (5.50,65.3)};
+\addlegendentry{Parongpong}
+\addplot[dashed, mark=square*, mark size=1.2pt] coordinates {(0.00,28.4) (0.25,28.3) (0.50,28.3) (0.75,28.4) (1.00,28.3) (1.25,28.3) (1.50,28.3) (1.75,28.2) (2.00,28.3) (2.25,28.2) (2.50,28.3) (2.75,28.3) (3.00,28.3) (3.25,28.3) (3.50,28.3) (3.75,28.3) (4.00,28.3) (4.25,28.3) (4.50,28.3) (4.75,28.2) (5.00,28.2) (5.25,28.3) (5.50,28.4)};
+\addlegendentry{Baleendah}
+\addplot[dotted, mark=triangle*, mark size=1.5pt] coordinates {(0.00,13.9) (0.25,13.5) (0.50,12.9) (0.75,13.8) (1.00,13.8) (1.25,13.3) (1.50,12.8) (1.75,12.5) (2.00,12.9) (2.25,13.0) (2.50,12.6) (2.75,12.8) (3.00,12.6) (3.25,12.5) (3.50,12.5) (3.75,12.5) (4.00,12.5) (4.25,12.5) (4.50,12.6) (4.75,12.6) (5.00,12.5) (5.25,12.6) (5.50,12.5)};
+\addlegendentry{Rancaupas}
+\addplot[gray, thin, dash dot, mark=none, forget plot] coordinates {(0,60) (5.6,60)};
+\addplot[gray, thin, dash dot, mark=none, forget plot] coordinates {(0,40) (5.6,40)};
+\node[font=\scriptsize, fill=white, inner sep=1pt, anchor=west] at (axis cs:0.05,60) {batas Aman 60\,\%};
+\node[font=\scriptsize, fill=white, inner sep=1pt, anchor=west] at (axis cs:0.05,40) {batas Kritis 40\,\%};
+\end{axis}
+\end{tikzpicture}
+\caption{Kelembapan tanah per 15 menit di tiga titik pantau}
+\label{fig:grafik-kelembapan}
+\end{figure}
+
+\subsection{Hasil Analisis}
+\begin{enumerate}
+  \item \textbf{Kualitas data perlu dibenahi lebih dulu.} Sebagian besar baris adalah salinan bacaan
+        yang sama, kemungkinan besar karena data dicatat oleh lebih dari satu penulis (\textit{bridge} dan \textit{browser},
+        lihat Bagian~\ref{sec:temuan}). Analisis harus memakai data yang sudah dibersihkan.
+  \item \textbf{Status sangat dipengaruhi lokasi pemasangan.} Dua dari tiga titik berstatus Kritis
+        sepanjang periode. Dikaitkan dengan suhu tanah Rancaupas yang tidak wajar (Tabel~\ref{tab:temuan-lapangan}),
+        hasil ini lebih mencerminkan kondisi pemasangan atau jenis tanah daripada risiko kebakaran sesungguhnya.
+  \item \textbf{Periode terlalu pendek.} Data 5,7 jam belum dapat menunjukkan pola harian, pengaruh hujan,
+        maupun laju pengeringan saat kemarau. Evaluasi yang bermakna membutuhkan data minimal satu
+        musim kemarau (sekitar tiga bulan) pada lokasi yang sudah disurvei.
+\end{enumerate}
+
+\subsection{Langkah Pengolahan Data}
+\begin{enumerate}
+  \item \textbf{Bersihkan duplikasi}: buang bacaan identik yang tercatat berulang.
+  \item \textbf{Agregasi waktu}: rata-rata per 10 menit (selaras dengan praktik SIPALAGA) dan per jam.
+  \item \textbf{Periksa rentang wajar}: tandai nilai di luar rentang fisik (mis. suhu tanah ekstrem)
+        sebagai data meragukan, bukan sebagai status Kritis.
+  \item \textbf{Kalibrasi}: bandingkan bacaan sensor dengan kadar air hasil pengukuran gravimetrik
+        dan TMAT hasil pengukuran manual.
+  \item \textbf{Hitung ulang status} dengan ambang yang sudah dikalibrasi per titik.
+\end{enumerate}
+
+\subsection{Metrik Analisis dan Evaluasi}
+\begin{table}[H]
+\centering
+\caption{Metrik berbasis data kelembapan tanah dan muka air (AWLR)}
+\label{tab:metrik}
+\begin{tabularx}{\linewidth}{@{}P{3.5cm}LP{2.5cm}@{}}
+\toprule
+\textbf{Metrik} & \textbf{Cara menghitung dan tujuan} & \textbf{Data} \\
+\midrule
+Kelengkapan data & Data diterima dibagi data yang seharusnya (interval 10 menit). Target $\geq$ 95\,\%. & Semua sensor \\
+Kepatuhan muka air & Persentase waktu TMAT $\leq$ 40~cm, sesuai PP 57/2016. & AWLR \\
+Durasi kekeringan & Lama kelembapan $<$ 40\,\% atau TMAT $>$ 40~cm secara berturut-turut. & Kelembapan, AWLR \\
+Laju pengeringan & Penurunan kelembapan per jam dan penurunan TMAT per hari saat tidak hujan. & Kelembapan, AWLR \\
+Hubungan kelembapan--TMAT & Korelasi atau regresi keduanya, untuk menurunkan ambang kelembapan lokal yang setara dengan batas TMAT 40~cm. & Kelembapan, AWLR \\
+Respons terhadap hujan & Kenaikan TMAT setelah hujan. & AWLR, curah hujan \\
+Efektivitas pompa & Kenaikan TMAT per jam nyala pompa, dan waktu sampai TMAT kembali $\leq$ 20~cm. & AWLR, kejadian pompa \\
+Ketepatan peringatan & Peringatan yang terbukti benar saat dicek lapangan dibagi seluruh peringatan. & Notifikasi, laporan patroli \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
 % =====================================================================
 \section{Komunikasi MQTT}
@@ -1252,7 +1797,7 @@ python run.py
 
 \subsection{Basis Data (Supabase)}
 Buka \textit{SQL Editor} di proyek Supabase, lalu jalankan isi berkas
-\kode{dashboard-peat/supabase/schema.sql}. Skrip ini aman dijalankan berulang kali (idempoten):
+\kode{dashboard-peat/\allowbreak supabase/\allowbreak schema.sql}. Skrip ini aman dijalankan berulang kali (idempoten):
 membuat tabel, indeks, kebijakan RLS, data awal 3 titik, dan mengaktifkan \textit{Realtime}.
 
 \subsection{Dashboard dan Bridge (dashboard-peat)}
@@ -1279,7 +1824,7 @@ proses/layanan terpisah (misalnya dengan \kode{pm2}, \kode{systemd}, atau kontai
 Bagian ini merangkum hal-hal yang perlu diperbaiki sebelum sistem dipakai secara luas.
 Tingkat prioritas: \textbf{T} = tinggi, \textbf{S} = sedang, \textbf{R} = rendah.
 
-\begin{longtable}{@{}p{0.6cm}p{4.6cm}p{8.6cm}@{}}
+\begin{longtable}{@{}p{0.6cm}P{4.6cm}P{8.6cm}@{}}
 \caption{Temuan dan rekomendasi}\label{tab:temuan}\\
 \toprule
 \textbf{Prio.} & \textbf{Temuan} & \textbf{Rekomendasi} \\
@@ -1293,8 +1838,8 @@ Tingkat prioritas: \textbf{T} = tinggi, \textbf{S} = sedang, \textbf{R} = rendah
 \endfoot
 T & Kata sandi MQTT dan kunci Supabase ditulis langsung di kode (\kode{SensorContext.jsx}, \kode{mqtt\_supabase\_bridge.js}, \kode{lib/supabase.js}) dan ikut terkirim ke \textit{browser}. &
 Pindahkan ke variabel lingkungan (\kode{.env}); ganti kata sandi MQTT yang sudah terlanjur tersimpan di riwayat Git; buat akun MQTT khusus \textit{dashboard} yang \textbf{hanya boleh membaca} (\textit{subscribe}). \\
-T & Kebijakan RLS mengizinkan siapa pun menambah, mengubah, bahkan menghapus data \kode{sensors} serta menambah log dan notifikasi. &
-Batasi penulisan hanya untuk \textit{bridge} memakai kunci \textit{service role} di sisi server; publik cukup hak baca. \\
+T & Publik masih dapat \textbf{menambah} log dan notifikasi serta memperbarui nilai \kode{sensors}, karena \textit{bridge} memakai kunci publik. (Hapus sensor dan ubah notifikasi sudah ditutup.) &
+Jalankan \textit{bridge} dengan kunci \textit{service role} di sisi server, lalu hapus kebijakan tulis publik yang tersisa. \\
 T & Data log tercatat ganda: \textit{bridge} \textbf{dan} setiap \textit{browser} yang terbuka sama-sama menyimpan ke \kode{sensor\_logs}. &
 Jadikan \textit{bridge} satu-satunya penulis. \textit{Dashboard} cukup membaca dan mendengarkan \textit{Realtime}. \\
 S & \textit{Dashboard} memanggil API di \kode{http://127.0.0.1:8000}, dan \textit{backend} hanya mendengarkan di \kode{127.0.0.1}. Ini hanya berfungsi bila \textit{browser} dan \textit{backend} berada di komputer yang sama. &
@@ -1309,10 +1854,23 @@ R & Nilai \kode{type}/\kode{severity} notifikasi tidak seragam: \textit{backend}
 Samakan daftar nilai di semua bagian. \\
 R & Aturan status ditulis ulang di dua tempat (\kode{data/sensors.js} dan \textit{bridge}); dokumen rujukan menyebut ambang pH kritis ($<2{,}8$ / $>6{,}5$) yang belum diterapkan di kode. &
 Satukan aturan dalam satu modul bersama dan putuskan apakah ambang pH kritis akan dipakai. \\
-R & Notifikasi di Supabase dibuat \textbf{setiap} pesan berstatus kritis, sehingga bisa membanjiri tabel. &
-Buat notifikasi hanya saat status \textbf{berubah} menjadi kritis, atau beri jeda waktu minimum. \\
-R & Belum ada pengujian otomatis (\textit{unit test}) maupun autentikasi pengguna \textit{dashboard}. &
-Tambahkan \textit{test} untuk fungsi evaluasi status dan API; tambahkan login (mis. Supabase Auth) bila data bersifat internal. \\
+R & \textit{(Sudah diperbaiki)} Notifikasi dulu dibuat di \textbf{setiap} pesan berstatus kritis. &
+\textit{Bridge} kini hanya membuat notifikasi saat status \textbf{berubah} menjadi kritis. Bila \textit{bridge} berjalan lebih dari satu proses, tambahkan jeda minimum yang dicek ke basis data. \\
+R & Belum ada pengujian otomatis (\textit{unit test}). &
+Tambahkan \textit{test} untuk fungsi evaluasi status dan API. \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Temuan dari revisi 1.1 (lapangan, regulasi, pompa, data)}} \\
+\midrule
+T & Lokasi uji belum disurvei; dua dari tiga titik berstatus Kritis sepanjang periode, dan suhu tanah Rancaupas tidak wajar (Bagian~\ref{sec:lapangan}). &
+Lakukan survei lapangan dan cek pemasangan sensor sebelum status dipakai untuk keputusan. \\
+T & Parameter utama regulasi (tinggi muka air tanah, batas 0,4~m) belum dipantau (Bagian~\ref{sec:regulasi}). &
+Pasang AWLR di titik penaatan sesuai Permen LHK P.15/2017; jadikan TMAT parameter utama status. \\
+S & Sistem belum dapat membantu menjaga lahan tetap basah (Bagian~\ref{sec:pompa}). &
+Bangun integrasi pompa bertahap: pemantauan pompa, lalu mode manual, lalu mode otomatis dengan pengaman lokal. \\
+S & Ambang kelembapan memakai nilai literatur, belum dikalibrasi per lokasi (Bagian~\ref{sec:data}). &
+Kalibrasi gravimetrik dan analisis hubungan kelembapan--TMAT untuk menetapkan ambang lokal. \\
+S & Sebagian besar data historis adalah bacaan berulang dan periodenya terlalu pendek (Bagian~\ref{sec:data}). &
+Bersihkan duplikasi, rekam setiap 10 menit, dan kumpulkan data minimal satu musim kemarau. \\
 \end{longtable}
 
 % =====================================================================
@@ -1324,9 +1882,30 @@ dan \textit{dashboard} web untuk memberikan \textbf{peringatan dini kebakaran la
 Logika utamanya sederhana dan transparan: tiga parameter tanah dibandingkan dengan ambang batas ilmiah
 untuk menghasilkan status Aman, Waspada, atau Kritis.
 
-Secara fungsional sistem sudah berjalan dari ujung ke ujung. Langkah berikutnya yang disarankan adalah
-memperkuat sisi keamanan (kredensial dan hak akses basis data), menghilangkan pencatatan ganda,
-serta menyatukan sumber data notifikasi dan sensor agar sistem siap digunakan di lapangan secara luas.
+Secara fungsional sistem sudah berjalan dari ujung ke ujung untuk pemantauan sensor tanah. Revisi 1.1
+menetapkan arah pengembangan berikutnya: sistem disesuaikan dengan \textbf{kondisi nyata di lapangan},
+setiap keputusan berpijak pada \textbf{regulasi pemerintah}, pemantauan diperluas ke \textbf{tinggi muka air
+tanah} dan \textbf{kendali pompa} untuk menjaga lahan tetap basah, serta \textbf{data historis} kelembapan
+tanah dan AWLR dipakai sebagai dasar analisis dan evaluasi.
+
+\begin{table}[H]
+\centering
+\caption{Peta jalan pengembangan}
+\label{tab:peta-jalan}
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+\textbf{Tahap} & \textbf{Kegiatan} & \textbf{Keluaran} \\
+\midrule
+1. Survei & Survei lapangan, cek pemasangan sensor, kalibrasi gravimetrik, penetapan titik penaatan. & Data lokasi baku dan ambang kelembapan awal per titik. \\
+2. Muka air & Pasang AWLR (dan penakar hujan bila ada), rekam setiap 10 menit. & TMAT menjadi parameter utama; laporan kepatuhan 0,4~m. \\
+3. Pompa & Pemantauan status pompa, lalu mode manual oleh operator, lalu mode otomatis dengan pengaman lokal. & Pembasahan terkendali dan tercatat. \\
+4. Evaluasi & Kumpulkan data minimal satu musim kemarau; hitung metrik pada Tabel~\ref{tab:metrik}. & Ambang lokal final dan bukti efektivitas sistem. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Selain itu, sisi keamanan tetap perlu diperkuat (kredensial, hak tulis basis data) dan pencatatan ganda
+dihilangkan agar data yang dianalisis dapat dipercaya.
 
 \subsection*{Rujukan}
 \begin{enumerate}[label={[\arabic*]}]
@@ -1334,7 +1913,16 @@ serta menyatukan sumber data notifikasi dan sensor agar sistem siap digunakan di
   \item Usup, A., Hashimoto, Y., Takahashi, H., \& Hayasaka, H. (2004). Combustion characteristics of peat in Central Kalimantan, Indonesia. \textit{Tropics}, 14(1), 1--19.
   \item Saharjo, B. H., \& Nurhayati, A. D. (2006). Karakteristik Pembakaran dan Suhu Bawah Permukaan Lahan Gambut Terdegradasi. \textit{Jurnal Silvikultur Tropika}, IPB.
   \item Page, S. E., Rieley, J. O., \& Banks, C. J. (2011). Global and regional importance of the tropical peatland carbon pool. \textit{Global Change Biology}, 17(2), 798--818.
-  \item Peraturan Pemerintah RI No.~57 Tahun 2016 tentang Perlindungan dan Pengelolaan Ekosistem Gambut.
+  \item Frandsen, W. H. (1997). Ignition probability of organic soils. \textit{Canadian Journal of Forest Research}, 27(9), 1471--1477.
+  \item Peraturan Pemerintah RI No.~71 Tahun 2014 jo. No.~57 Tahun 2016 tentang Perlindungan dan Pengelolaan Ekosistem Gambut.
+  \item Peraturan Menteri LHK No.~P.15/MENLHK/SETJEN/KUM.1/2/2017 tentang Tata Cara Pengukuran Muka Air Tanah di Titik Penaatan Ekosistem Gambut.
+  \item Peraturan Menteri LHK No.~P.16/MENLHK/SETJEN/KUM.1/2/2017 tentang Pedoman Teknis Pemulihan Fungsi Ekosistem Gambut.
+  \item Peraturan Direktur Jenderal PPKL No.~P.3/PPKL/PKG/PKL.0/3/2018 tentang Pedoman Pembangunan Infrastruktur Pembasahan untuk Pemulihan Ekosistem Gambut.
+  \item Peraturan Menteri LHK No.~P.32/MENLHK/SETJEN/KUM.1/3/2016 tentang Pengendalian Kebakaran Hutan dan Lahan.
+  \item Peraturan Menteri LHK No.~P.9/MENLHK/SETJEN/KUM.1/3/2018 tentang Kriteria Teknis Status Kesiagaan dan Darurat Kebakaran Hutan dan Lahan.
+  \item Instruksi Presiden RI No.~3 Tahun 2020 tentang Penanggulangan Kebakaran Hutan dan Lahan.
+  \item Peraturan Presiden RI No.~120 Tahun 2020 tentang Badan Restorasi Gambut dan Mangrove.
+  \item BRG (2019). Sistem Pemantauan Air Lahan Gambut (SIPALAGA), sebagaimana diberitakan Mongabay Indonesia, 28 Januari 2019.
   \item Dokumentasi resmi: FastAPI, React Router, Supabase, MQTT.js, Leaflet.
 \end{enumerate}
 
